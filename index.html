@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>座席情報検索サイト</title>
+  <style>
+    :root {
+      --bg-main: #FFFDF0;
+      --accent: #FFEF6C;
+      --accent-hover: #FFE63B;
+      --accent-soft: #FFF8BE;
+      --text: #3D2D29;
+      --text-sub: #6E5A54;
+      --border: #E2D178;
+      --card: #FFFFFF;
+      --danger-bg: #FEF3F2;
+      --danger-border: #FECDCA;
+      --danger-text: #B42318;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(61, 45, 41, 0.12); }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background: var(--bg-main);
+      color: var(--text);
+      line-height: 1.6;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+
+    /* ヘッダー */
+    header {
+      background: var(--accent);
+      border-bottom: 2px solid var(--border);
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .header-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .site-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 14px 14px 24px;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .section-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 0 rgba(61, 45, 41, 0.05);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .section-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      background: var(--accent);
+      color: var(--text);
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    /* 検索導線（スマホ縦積み・押しやすいサイズ） */
+    .menu-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    button, a.btn-link {
+      font: inherit;
+      color: var(--text);
+      text-decoration: none;
+      border-radius: var(--radius-md);
+      min-height: 50px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.06s ease, background 0.15s ease;
+    }
+    button {
+      background: var(--accent);
+      border: 1.5px solid #D6C143;
+      padding: 12px 16px;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:active, a.btn-link:active { transform: scale(0.985); }
+
+    button.secondary {
+      background: #FFFDF0;
+      border-color: var(--border);
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 0.92rem;
+    }
+
+    button.mode-btn {
+      width: 100%;
+      justify-content: space-between;
+      text-align: left;
+      background: var(--accent-soft);
+      border-color: var(--border);
+      padding: 14px 16px;
+    }
+    button.mode-btn:hover { background: var(--accent); }
+    .mode-sub {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    /* アンケート一覧 */
+    .survey-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .survey-item {
+      border: 1.5px solid var(--border);
+      background: #FFFDF6;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .survey-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .survey-event { font-weight: 800; font-size: 0.98rem; }
+    .survey-deadline {
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    a.survey-link {
+      width: 100%;
+      background: var(--accent);
+      border: 1.5px solid #D6C143;
+      padding: 10px 14px;
+      min-height: 46px;
+      font-size: 0.92rem;
+    }
+
+    /* お知らせボード */
+    .notice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .notice-item {
+      border-left: 4px solid #D6C143;
+      background: #FFFDF7;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 10px 12px;
+    }
+    .notice-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+    .notice-tag {
+      background: var(--accent-soft);
+      color: var(--text);
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+    }
+    .notice-title { font-weight: 800; font-size: 0.94rem; }
+    .notice-body { font-size: 0.88rem; color: var(--text-sub); margin-top: 3px; white-space: pre-line; }
+
+    /* 選択画面・フォーム */
+    .choice-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .choice-btn {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+      background: var(--accent-soft);
+      border-color: var(--border);
+      padding: 14px 16px;
+    }
+    .nav-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-stack {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+    select {
+      font: inherit;
+      color: var(--text);
+      background: #FFFFFF;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 12px;
+      min-height: 48px;
+      font-size: 1rem;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .chip {
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    /* 検索結果 */
+    .result-card {
+      background: #FFFFFF;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .result-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
+      font-size: 0.9rem;
+    }
+    .meta-label { display: block; font-size: 0.75rem; color: var(--text-sub); }
+
+    .status-box {
+      text-align: center;
+      padding: 24px 16px;
+      border-radius: var(--radius-md);
+      background: var(--accent-soft);
+      border: 1.5px solid var(--border);
+    }
+    .error-box {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+      text-align: left;
+    }
+
+    /* スマホ固定ボトムバー（検索条件画面用） */
+    .sticky-action {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 253, 240, 0.96);
+      border-top: 1.5px solid var(--border);
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      display: none;
+      z-index: 25;
+    }
+    .sticky-action.active { display: block; }
+    .sticky-action-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+    }
+    .sticky-action button { flex: 1; }
+
+    /* 詳細モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(61, 45, 41, 0.5);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #FFFFFF;
+      border-top: 2px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      width: 100%;
+      max-width: 760px;
+      max-height: 84vh;
+      overflow-y: auto;
+      padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <h1 class="site-title">座席情報検索サイト</h1>
+      <button class="secondary" type="button" onclick="goHome()">トップ</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. トップ画面 -->
+    <section id="screen-home" class="screen active">
+      <div class="section-card">
+        <div class="section-head">
+          <h2 class="section-title">座席を探す</h2>
+          <span class="badge">検索方法</span>
+        </div>
+        <div class="menu-stack">
+          <button class="mode-btn" type="button" onclick="startByEvent()">
+            <span>
+              <strong>1. 公演から検索</strong>
+              <span class="mode-sub">開催年・公演名から順番に絞り込み</span>
+            </span>
+            <span>›</span>
+          </button>
+          <button class="mode-btn" type="button" onclick="startByVenue()">
+            <span>
+              <strong>2. 会場から検索</strong>
+              <span class="mode-sub">会場・ゲート有無に合わせて絞り込み</span>
+            </span>
+            <span>›</span>
+          </button>
+          <button class="mode-btn" type="button" onclick="openConditionScreen('all')">
+            <span>
+              <strong>3. 全条件から検索</strong>
+              <span class="mode-sub">公演日・当選区分・名義・会員番号などを一括指定</span>
+            </span>
+            <span>›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 実施中のアンケート一覧 -->
+      <div class="section-card">
+        <div class="section-head">
+          <h2 class="section-title">実施中のアンケート</h2>
+          <span id="survey-count" class="badge">0件</span>
+        </div>
+        <div id="survey-list" class="survey-list">
+          <div class="status-box" style="padding:14px; font-size:0.9rem;">データを取得しています...</div>
+        </div>
+      </div>
+
+      <!-- お知らせボード -->
+      <div class="section-card">
+        <div class="section-head">
+          <h2 class="section-title">お知らせボード</h2>
+          <span id="notice-count" class="badge">0件</span>
+        </div>
+        <div id="notice-list" class="notice-list">
+          <div class="status-box" style="padding:14px; font-size:0.9rem;">データを取得しています...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 年選択 -->
+    <section id="screen-year" class="screen">
+      <div class="nav-row">
+        <button class="secondary" type="button" onclick="goHome()">← トップへ</button>
+      </div>
+      <div class="section-card">
+        <h2 class="section-title" style="margin-bottom:10px;">開催年を選択</h2>
+        <div id="year-choices" class="choice-stack"></div>
+      </div>
+    </section>
+
+    <!-- 3. 公演選択 -->
+    <section id="screen-event" class="screen">
+      <div class="nav-row">
+        <button class="secondary" type="button" onclick="showScreen('screen-year')">← 年選択へ</button>
+      </div>
+      <div class="section-card">
+        <h2 class="section-title" style="margin-bottom:10px;">公演名を選択</h2>
+        <div id="event-choices" class="choice-stack"></div>
+      </div>
+    </section>
+
+    <!-- 5. 会場選択 -->
+    <section id="screen-venue" class="screen">
+      <div class="nav-row">
+        <button class="secondary" type="button" onclick="goHome()">← トップへ</button>
+      </div>
+      <div class="section-card">
+        <h2 class="section-title" style="margin-bottom:10px;">会場を選択</h2>
+        <div id="venue-choices" class="choice-stack"></div>
+      </div>
+    </section>
+
+    <!-- 4/6/7. 検索条件画面 -->
+    <section id="screen-filters" class="screen">
+      <div class="nav-row">
+        <button class="secondary" type="button" onclick="backFromFilters()">← 戻る</button>
+        <button class="secondary" type="button" onclick="resetFilters()">条件クリア</button>
+      </div>
+      <div class="section-card">
+        <h2 id="filter-title" class="section-title">検索条件を指定</h2>
+        <div id="active-filters-preview" class="chips"></div>
+        <div class="filter-stack">
+          <label>開催年
+            <select id="f-year" onchange="onFilterChange('開催年')"></select>
+          </label>
+          <label>公演名
+            <select id="f-event" onchange="onFilterChange('公演名')"></select>
+          </label>
+          <label>会場名
+            <select id="f-venue" onchange="onFilterChange('会場名')"></select>
+          </label>
+          <label>公演日
+            <select id="f-date" onchange="onFilterChange('公演日')"></select>
+          </label>
+          <label>当選区分
+            <select id="f-category" onchange="onFilterChange('当選区分')"></select>
+          </label>
+          <label>名義
+            <select id="f-holder" onchange="onFilterChange('名義')"></select>
+          </label>
+          <label>会員番号
+            <select id="f-member" onchange="onFilterChange('会員番号')"></select>
+          </label>
+          <label>座種
+            <select id="f-seattype" onchange="onFilterChange('座種')"></select>
+          </label>
+          <label id="gate-filter-wrap">ゲート
+            <select id="f-gate" onchange="onFilterChange('ゲート')"></select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. 検索結果画面 -->
+    <section id="screen-results" class="screen">
+      <div class="nav-row">
+        <button class="secondary" type="button" onclick="openConditionScreen(searchMode)">← 条件を変更</button>
+        <button class="secondary" type="button" onclick="goHome()">トップへ</button>
+      </div>
+      <div class="section-card">
+        <h2 class="section-title" style="margin-bottom:4px;">検索結果 <span id="result-count"></span></h2>
+        <div id="result-filters-summary" class="chips"></div>
+      </div>
+      <div id="results-list"></div>
+    </section>
+  </main>
+
+  <!-- スマホ固定検索バー -->
+  <div id="sticky-search-bar" class="sticky-action">
+    <div class="sticky-action-inner">
+      <button type="button" onclick="executeSearch()">この条件で検索する</button>
+    </div>
+  </div>
+
+  <!-- 10. 詳細モーダル -->
+  <div id="detail-modal" class="modal-backdrop" onclick="closeModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;">座席情報 詳細</h3>
+        <button class="secondary" type="button" onclick="closeModal()">閉じる</button>
+      </div>
+      <div id="modal-body" class="meta-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    // ★ Step 1で発行したGASのウェブアプリURLを設定してください
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwNW7CYef6xwl3EwVzkGy3TQhAZnfoCPIdXtB6C7Qf1zyrgdgNjNu_mFzRbPVRz_klq/exec';
+
+    // GAS未設定・オフライン時でもトップ画面の見栄えを確認できるサンプル
+    const FALLBACK_SURVEYS = [
+      { 公演名: '〇〇ツアー 2026', フォームURL: '', 回答期限: '2026/12/31 23:59' }
+    ];
+    const FALLBACK_NOTICES = [
+      { 日付: '2026/12/21', カテゴリ: '案内', タイトル: 'サイトをリニューアルしました', 本文: 'トップ画面から実施中アンケートと最新お知らせを確認できます。' }
+    ];
+
+    const FILTER_KEYS = [
+      { key: '開催年', id: 'f-year' },
+      { key: '公演名', id: 'f-event' },
+      { key: '会場名', id: 'f-venue' },
+      { key: '公演日', id: 'f-date' },
+      { key: '当選区分', id: 'f-category' },
+      { key: '名義', id: 'f-holder' },
+      { key: '会員番号', id: 'f-member' },
+      { key: '座種', id: 'f-seattype' },
+      { key: 'ゲート', id: 'f-gate' }
+    ];
+
+    let allSeats = [];
+    let venuesMaster = [];
+    let surveysData = [];
+    let noticesData = [];
+    let searchMode = 'all';
+    let currentFilters = {};
+    let lastFilteredSeats = [];
+    let isLoaded = false;
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.getElementById('sticky-search-bar').classList.toggle('active', id === 'screen-filters');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goHome() {
+      currentFilters = {};
+      showScreen('screen-home');
+    }
+
+    function renderHomeBoards() {
+      const surveys = surveysData.length ? surveysData : FALLBACK_SURVEYS;
+      const notices = noticesData.length ? noticesData : FALLBACK_NOTICES;
+
+      document.getElementById('survey-count').textContent = `${surveys.length}件`;
+      document.getElementById('survey-list').innerHTML = surveys.map(s => {
+        const url = String(s['フォームURL'] || '').trim();
+        const safeUrl = /^https?:\/\//i.test(url) ? url : '';
+        return `
+          <div class="survey-item">
+            <div class="survey-top">
+              <div class="survey-event">${escapeHtml(s['公演名'] || '公演名未設定')}</div>
+              <span class="survey-deadline">期限: ${escapeHtml(s['回答期限'] || '未定')}</span>
+            </div>
+            ${safeUrl
+              ? `<a class="btn-link survey-link" href="${escapeAttr(safeUrl)}" target="_blank" rel="noopener noreferrer">Googleフォームで回答する ↗</a>`
+              : `<div style="font-size:0.84rem; color:var(--text-sub);">※フォームURLはスプレッドシートの「アンケート一覧」で設定してください</div>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('notice-count').textContent = `${notices.length}件`;
+      document.getElementById('notice-list').innerHTML = notices.map(n => `
+        <div class="notice-item">
+          <div class="notice-meta">
+            <span>${escapeHtml(n['日付'] || '')}</span>
+            ${n['カテゴリ'] ? `<span class="notice-tag">${escapeHtml(n['カテゴリ'])}</span>` : ''}
+          </div>
+          <div class="notice-title">${escapeHtml(n['タイトル'] || 'お知らせ')}</div>
+          ${n['本文'] ? `<div class="notice-body">${escapeHtml(n['本文'])}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function ensureDataLoaded(silent = false) {
+      if (isLoaded) return true;
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('ここにGASの')) {
+        renderHomeBoards();
+        if (!silent) {
+          renderError('GASのウェブアプリURLが未設定です。index.html内の GAS_WEB_APP_URL を書き換えてください。');
+        }
+        return false;
+      }
+
+      try {
+        const res = await fetch(GAS_WEB_APP_URL, { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTPエラー (${res.status})`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        allSeats = Array.isArray(data.seats) ? data.seats : [];
+        venuesMaster = Array.isArray(data.venues) ? data.venues : [];
+        surveysData = Array.isArray(data.surveys) ? data.surveys : [];
+        noticesData = Array.isArray(data.notices) ? data.notices : [];
+        isLoaded = true;
+        renderHomeBoards();
+        return true;
+      } catch (err) {
+        renderHomeBoards();
+        if (!silent) {
+          renderError(`データの取得または通信に失敗しました。時間をおいて再読み込みしてください。（詳細: ${err.message}）`);
+        }
+        return false;
+      }
+    }
+
+    function renderError(message) {
+      showScreen('screen-results');
+      document.getElementById('result-count').textContent = '';
+      document.getElementById('result-filters-summary').innerHTML = '';
+      document.getElementById('results-list').innerHTML = `
+        <div class="status-box error-box">
+          <strong>エラーが発生しました</strong>
+          <p style="margin:8px 0 0;">${escapeHtml(message)}</p>
+        </div>
+      `;
+    }
+
+    async function startByEvent() {
+      searchMode = 'event';
+      currentFilters = {};
+      if (!(await ensureDataLoaded())) return;
+      const years = getUniqueValues(allSeats, '開催年');
+      document.getElementById('year-choices').innerHTML = years.length
+        ? years.map(y => `<button class="choice-btn" type="button" onclick="selectYear('${escapeAttr(y)}')">${escapeHtml(y)}年</button>`).join('')
+        : '<p>開催年データがありません。</p>';
+      showScreen('screen-year');
+    }
+
+    function selectYear(year) {
+      currentFilters = { '開催年': year };
+      const events = getUniqueValues(allSeats.filter(r => String(r['開催年'] ?? '') === year), '公演名');
+      document.getElementById('event-choices').innerHTML = events.length
+        ? events.map(ev => `<button class="choice-btn" type="button" onclick="selectEvent('${escapeAttr(ev)}')">${escapeHtml(ev)}</button>`).join('')
+        : '<p>該当する公演がありません。</p>';
+      showScreen('screen-event');
+    }
+
+    function selectEvent(eventName) {
+      currentFilters['公演名'] = eventName;
+      openConditionScreen('event');
+    }
+
+    async function startByVenue() {
+      searchMode = 'venue';
+      currentFilters = {};
+      if (!(await ensureDataLoaded())) return;
+      const venues = getUniqueValues(allSeats, '会場名');
+      document.getElementById('venue-choices').innerHTML = venues.length
+        ? venues.map(v => `<button class="choice-btn" type="button" onclick="selectVenue('${escapeAttr(v)}')">${escapeHtml(v)}</button>`).join('')
+        : '<p>会場データがありません。</p>';
+      showScreen('screen-venue');
+    }
+
+    function selectVenue(venueName) {
+      currentFilters['会場名'] = venueName;
+      openConditionScreen('venue');
+    }
+
+    async function openConditionScreen(mode) {
+      searchMode = mode;
+      if (!(await ensureDataLoaded())) return;
+      const titleMap = {
+        event: '公演から検索：絞り込み条件',
+        venue: '会場から検索：絞り込み条件',
+        all: '全条件から検索'
+      };
+      document.getElementById('filter-title').textContent = titleMap[mode] || '検索条件を指定';
+      updateFilterControls();
+      showScreen('screen-filters');
+    }
+
+    function backFromFilters() {
+      if (searchMode === 'event') showScreen('screen-event');
+      else if (searchMode === 'venue') showScreen('screen-venue');
+      else goHome();
+    }
+
+    function resetFilters() {
+      currentFilters = {};
+      updateFilterControls();
+    }
+
+    function onFilterChange(changedKey) {
+      const item = FILTER_KEYS.find(f => f.key === changedKey);
+      if (!item) return;
+      const val = document.getElementById(item.id).value;
+      if (val) currentFilters[changedKey] = val;
+      else delete currentFilters[changedKey];
+      updateFilterControls();
+    }
+
+    function filterRows(rows, filters) {
+      return rows.filter(row => Object.entries(filters).every(([key, val]) => {
+        if (!val) return true;
+        return String(row[key] ?? '').trim() === String(val).trim();
+      }));
+    }
+
+    function updateFilterControls() {
+      const selectedVenue = currentFilters['会場名'];
+      const venueMeta = venuesMaster.find(v => String(v['会場名'] || '').trim() === String(selectedVenue || '').trim());
+      const gateWrap = document.getElementById('gate-filter-wrap');
+      if (venueMeta && String(venueMeta['ゲート有無'] || '').trim() === 'なし') {
+        delete currentFilters['ゲート'];
+        gateWrap.style.display = 'none';
+      } else {
+        gateWrap.style.display = '';
+      }
+
+      FILTER_KEYS.forEach(({ key, id }) => {
+        const select = document.getElementById(id);
+        const otherFilters = { ...currentFilters };
+        delete otherFilters[key];
+        const candidateRows = filterRows(allSeats, otherFilters);
+        const options = getUniqueValues(candidateRows, key);
+
+        const currentVal = currentFilters[key] || '';
+        const validCurrent = options.includes(currentVal) ? currentVal : '';
+        if (currentVal && !validCurrent) delete currentFilters[key];
+
+        select.innerHTML =
+          '<option value="">指定なし</option>' +
+          options.map(opt => `<option value="${escapeAttr(opt)}" ${opt === validCurrent ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('');
+      });
+
+      renderChips('active-filters-preview', currentFilters);
+    }
+
+    function executeSearch() {
+      lastFilteredSeats = filterRows(allSeats, currentFilters);
+      document.getElementById('result-count').textContent = `（${lastFilteredSeats.length}件）`;
+      renderChips('result-filters-summary', currentFilters);
+
+      const listEl = document.getElementById('results-list');
+      if (lastFilteredSeats.length === 0) {
+        listEl.innerHTML = `
+          <div class="status-box">
+            <strong>条件に一致する座席情報は見つかりませんでした。</strong>
+            <p style="margin:8px 0 0;">「条件を変更」から条件を緩めて再検索してください。</p>
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = lastFilteredSeats.map((row, idx) => `
+          <article class="result-card">
+            <div class="result-head">
+              <div>
+                <div style="font-weight:800;">${escapeHtml(row['公演名'] || '公演名未設定')}</div>
+                <div style="font-size:0.84rem; color:var(--text-sub);">
+                  ${escapeHtml(row['会場名'] || '')} ／ ${escapeHtml(row['公演日'] || '')} ${escapeHtml(row['開演時間'] || '')}
+                </div>
+              </div>
+              <button class="secondary" type="button" onclick="openDetail(${idx})">詳細</button>
+            </div>
+            <div class="meta-grid">
+              <div><span class="meta-label">当選区分</span>${escapeHtml(row['当選区分'] || '-')}</div>
+              <div><span class="meta-label">名義 / 会員番号</span>${escapeHtml(row['名義'] || '-')} / ${escapeHtml(row['会員番号'] || '-')}</div>
+              <div><span class="meta-label">枚数 / 座種</span>${escapeHtml(row['枚数'] || '-')}枚 / ${escapeHtml(row['座種'] || '-')}</div>
+              <div><span class="meta-label">ゲート</span>${escapeHtml(row['ゲート'] || (row['ゲート有無'] === 'なし' ? 'なし' : '-'))}</div>
+              <div><span class="meta-label">ブロック / 列</span>${escapeHtml(row['ブロック'] || '-')} / ${escapeHtml(row['列'] || '-')}</div>
+              <div><span class="meta-label">大まかな座席番号</span>${escapeHtml(row['大まかな座席番号'] || '-')}</div>
+            </div>
+            ${row['コメント'] ? `<p style="margin:10px 0 0; font-size:0.88rem;">コメント：${escapeHtml(row['コメント'])}</p>` : ''}
+          </article>
+        `).join('');
+      }
+      showScreen('screen-results');
+    }
+
+    function openDetail(index) {
+      const row = lastFilteredSeats[index];
+      if (!row) return;
+      const fields = [
+        '回答ID', '公演ID', '開催年', '公演名', '会場ID', '会場名',
+        '公演日', '開演時間', '当選区分', '名義', '会員番号', '枚数',
+        '座種', 'ゲート', 'ブロック', '列', '大まかな座席番号',
+        'その他座席情報', 'コメント'
+      ];
+      document.getElementById('modal-body').innerHTML = fields.map(k => `
+        <div><span class="meta-label">${escapeHtml(k)}</span>${escapeHtml(row[k] ?? '-')}</div>
+      `).join('');
+      document.getElementById('detail-modal').classList.add('open');
+    }
+
+    function closeModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('detail-modal').classList.remove('open');
+    }
+
+    function renderChips(targetId, filters) {
+      const entries = Object.entries(filters).filter(([, v]) => v !== '');
+      document.getElementById(targetId).innerHTML = entries.length
+        ? entries.map(([k, v]) => `<span class="chip">${escapeHtml(k)}: ${escapeHtml(v)}</span>`).join('')
+        : '<span class="chip">条件指定なし（全件対象）</span>';
+    }
+
+    function getUniqueValues(rows, key) {
+      const set = new Set();
+      rows.forEach(r => {
+        const v = r[key];
+        if (v !== undefined && v !== null && String(v).trim() !== '') set.add(String(v).trim());
+      });
+      return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/`/g, '&#96;');
+    }
+
+    // 初回表示時にアンケート・お知らせボードを反映
+    renderHomeBoards();
+    ensureDataLoaded(true);
+  </script>
+</body>
+</html>
