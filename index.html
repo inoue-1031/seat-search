@@ -565,8 +565,10 @@
 
       document.getElementById('survey-count').textContent = `${surveys.length}件`;
       document.getElementById('survey-list').innerHTML = surveys.map(s => {
-        const url = String(s['フォームURL'] || '').trim();
-        const safeUrl = /^https?:\/\//i.test(url) ? url : '';
+        const rawUrl = String(
+  s['フォームURL'] ?? s['URL'] ?? s['リンク'] ?? ''
+).trim();
+const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
         return `
           <div class="survey-item">
             <div class="survey-top">
