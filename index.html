@@ -303,10 +303,11 @@
 
     .status-box {
       text-align: center;
-      padding: 20px 14px;
+      padding: 16px 14px;
       border-radius: var(--radius-md);
       background: var(--accent-soft);
       border: 1.5px solid var(--border);
+      font-size: 0.88rem;
     }
     .error-box {
       background: var(--danger-bg);
@@ -370,7 +371,10 @@
   <header>
     <div class="header-inner">
       <h1 class="site-title">座席情報検索サイト</h1>
-      <button class="secondary" type="button" onclick="goHome()">トップ</button>
+      <div style="display:flex; gap:6px;">
+        <button class="secondary" type="button" onclick="refreshData()">更新</button>
+        <button class="secondary" type="button" onclick="goHome()">トップ</button>
+      </div>
     </div>
   </header>
 
@@ -380,7 +384,7 @@
       <div class="section-card">
         <div class="section-head">
           <h2 class="section-title">座席を探す</h2>
-          <span class="badge">検索方法</span>
+          <span class="badge">スマホ最適化</span>
         </div>
         <div class="menu-stack">
           <button class="mode-btn" type="button" onclick="startByEvent()">
@@ -410,20 +414,20 @@
       <div class="section-card">
         <div class="section-head">
           <h2 class="section-title">実施中のアンケート</h2>
-          <span id="survey-count" class="badge">0件</span>
+          <span id="survey-count" class="badge">-</span>
         </div>
         <div id="survey-list" class="survey-list">
-          <div class="status-box" style="padding:12px; font-size:0.88rem;">データを取得しています...</div>
+          <div class="status-box">スプレッドシートから取得中...</div>
         </div>
       </div>
 
       <div class="section-card">
         <div class="section-head">
           <h2 class="section-title">お知らせボード</h2>
-          <span id="notice-count" class="badge">0件</span>
+          <span id="notice-count" class="badge">-</span>
         </div>
         <div id="notice-list" class="notice-list">
-          <div class="status-box" style="padding:12px; font-size:0.88rem;">データを取得しています...</div>
+          <div class="status-box">スプレッドシートから取得中...</div>
         </div>
       </div>
     </section>
@@ -516,15 +520,8 @@
   </div>
 
   <script>
-    // ★ Step 1で発行したGASのウェブアプリURLを設定してください
+    // ★ GASのウェブアプリURLを設定してください
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyKM6tiptn4MRwwz4KcKB3-KjqmStK2Fq6EsJmJqf9bWapRHQEZdQs7KkpQ98WLvoZE/exec';
-
-    const FALLBACK_SURVEYS = [
-      { 公演名: '〇〇ツアー 2026', フォームURL: '', 回答期限: '2026/12/31 23:59' }
-    ];
-    const FALLBACK_NOTICES = [
-      { 日付: '2026/12/21', カテゴリ: '案内', タイトル: 'サイトをリニューアルしました', 本文: 'トップ画面から実施中アンケートと最新お知らせを確認できます。' }
-    ];
 
     const FILTER_KEYS = [
       { key: '開催年', id: 'f-year' },
@@ -559,86 +556,99 @@
       showScreen('screen-home');
     }
 
-    function renderHomeBoards() {
-      const surveys = surveysData.length ? surveysData : FALLBACK_SURVEYS;
-      const notices = noticesData.length ? noticesData : FALLBACK_NOTICES;
+    function renderHomeBoards(errorText = '') {
+      const surveyCountEl = document.getElementById('survey-count');
+      const noticeCountEl = document.getElementById('notice-count');
+      const surveyListEl = document.getElementById('survey-list');
+      const noticeListEl = document.getElementById('notice-list');
 
-      document.getElementById('survey-count').textContent = `${surveys.length}件`;
-      document.getElementById('survey-list').innerHTML = surveys.map(s => {
-        const rawUrl = String(
-  s['フォームURL'] ?? s['URL'] ?? s['リンク'] ?? ''
-).trim();
-const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
-        return `
-          <div class="survey-item">
-            <div class="survey-top">
-              <div class="survey-event">${escapeHtml(s['公演名'] || '公演名未設定')}</div>
-              <span class="survey-deadline">期限: ${escapeHtml(s['回答期限'] || '未定')}</span>
+      if (errorText) {
+        surveyCountEl.textContent = '0件';
+        noticeCountEl.textContent = '0件';
+        surveyListEl.innerHTML = `<div class="status-box error-box">${escapeHtml(errorText)}</div>`;
+        noticeListEl.innerHTML = `<div class="status-box error-box">${escapeHtml(errorText)}</div>`;
+        return;
+      }
+
+      const activeSurveys = surveysData.filter(s => {
+        const st = String(s['ステータス'] ?? '').trim();
+        return !st || st === '実施中' || st === '公開中';
+      });
+
+      surveyCountEl.textContent = `${activeSurveys.length}件`;
+      surveyListEl.innerHTML = activeSurveys.length
+        ? activeSurveys.map(s => {
+            const rawUrl = String(s['フォームURL'] ?? s['URL'] ?? s['リンク'] ?? '').trim();
+            const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+            return `
+              <div class="survey-item">
+                <div class="survey-top">
+                  <div class="survey-event">${escapeHtml(s['公演名'] || '公演名未設定')}</div>
+                  <span class="survey-deadline">期限: ${escapeHtml(s['回答期限'] || '未定')}</span>
+                </div>
+                ${safeUrl
+                  ? `<a class="btn-link survey-link" href="${escapeAttr(safeUrl)}" target="_blank" rel="noopener noreferrer">Googleフォームで回答する ↗</a>`
+                  : `<div style="font-size:0.82rem; color:var(--text-sub);">※フォームURLが未設定または形式外です</div>`
+                }
+              </div>
+            `;
+          }).join('')
+        : '<div class="status-box">現在実施中のアンケートはありません。</div>';
+
+      noticeCountEl.textContent = `${noticesData.length}件`;
+      noticeListEl.innerHTML = noticesData.length
+        ? noticesData.map(n => `
+            <div class="notice-item">
+              <div class="notice-meta">
+                <span>${escapeHtml(n['日付'] || '')}</span>
+                ${n['カテゴリ'] ? `<span class="notice-tag">${escapeHtml(n['カテゴリ'])}</span>` : ''}
+              </div>
+              <div class="notice-title">${escapeHtml(n['タイトル'] || 'お知らせ')}</div>
+              ${n['本文'] ? `<div class="notice-body">${escapeHtml(n['本文'])}</div>` : ''}
             </div>
-            ${safeUrl
-              ? `<a class="btn-link survey-link" href="${escapeAttr(safeUrl)}" target="_blank" rel="noopener noreferrer">Googleフォームで回答する ↗</a>`
-              : `<div style="font-size:0.82rem; color:var(--text-sub);">※Googleフォームへ移動</div>`
-            }
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('notice-count').textContent = `${notices.length}件`;
-      document.getElementById('notice-list').innerHTML = notices.map(n => `
-        <div class="notice-item">
-          <div class="notice-meta">
-            <span>${escapeHtml(n['日付'] || '')}</span>
-            ${n['カテゴリ'] ? `<span class="notice-tag">${escapeHtml(n['カテゴリ'])}</span>` : ''}
-          </div>
-          <div class="notice-title">${escapeHtml(n['タイトル'] || 'お知らせ')}</div>
-          ${n['本文'] ? `<div class="notice-body">${escapeHtml(n['本文'])}</div>` : ''}
-        </div>
-      `).join('');
+          `).join('')
+        : '<div class="status-box">お知らせはありません。</div>';
     }
 
-    async function ensureDataLoaded(silent = false) {
-      if (isLoaded) return true;
+    async function fetchSheetData(force = false) {
+      if (isLoaded && !force) return true;
       if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('ここにGASの')) {
-        renderHomeBoards();
-        if (!silent) renderError('GASのウェブアプリURLが未設定です。');
+        renderHomeBoards('GASのウェブアプリURLが未設定です。');
         return false;
       }
       try {
-        const res = await fetch(GAS_WEB_APP_URL, { method: 'GET' });
+        const sep = GAS_WEB_APP_URL.includes('?') ? '&' : '?';
+        const url = `${GAS_WEB_APP_URL}${sep}_t=${Date.now()}`;
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTPエラー (${res.status})`);
         const data = await res.json();
         if (data.error) throw new Error(data.error);
+
         allSeats = Array.isArray(data.seats) ? data.seats : [];
         venuesMaster = Array.isArray(data.venues) ? data.venues : [];
         surveysData = Array.isArray(data.surveys) ? data.surveys : [];
         noticesData = Array.isArray(data.notices) ? data.notices : [];
         isLoaded = true;
-        renderHomeBoards();
+        renderHomeBoards('');
         return true;
       } catch (err) {
-        renderHomeBoards();
-        if (!silent) renderError(`通信エラー: ${err.message}`);
+        renderHomeBoards(`データ取得に失敗しました: ${err.message}`);
         return false;
       }
     }
 
-    function renderError(message) {
-      showScreen('screen-results');
-      document.getElementById('result-count').textContent = '';
-      document.getElementById('result-header-meta').textContent = '';
-      document.getElementById('result-filters-summary').innerHTML = '';
-      document.getElementById('results-list').innerHTML = `
-        <div class="status-box error-box">
-          <strong>エラーが発生しました</strong>
-          <p style="margin:6px 0 0;">${escapeHtml(message)}</p>
-        </div>
-      `;
+    async function refreshData() {
+      document.getElementById('survey-count').textContent = '...';
+      document.getElementById('notice-count').textContent = '...';
+      document.getElementById('survey-list').innerHTML = '<div class="status-box">最新データを再取得中...</div>';
+      document.getElementById('notice-list').innerHTML = '<div class="status-box">最新データを再取得中...</div>';
+      await fetchSheetData(true);
     }
 
     async function startByEvent() {
       searchMode = 'event';
       currentFilters = {};
-      if (!(await ensureDataLoaded())) return;
+      if (!(await fetchSheetData(false))) return;
       const years = getUniqueValues(allSeats, '開催年');
       document.getElementById('year-choices').innerHTML = years.length
         ? years.map(y => `<button class="choice-btn" type="button" onclick="selectYear('${escapeAttr(y)}')"><span>${escapeHtml(y)}年</span><span>›</span></button>`).join('')
@@ -663,7 +673,7 @@ const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
     async function startByVenue() {
       searchMode = 'venue';
       currentFilters = {};
-      if (!(await ensureDataLoaded())) return;
+      if (!(await fetchSheetData(false))) return;
       const venues = getUniqueValues(allSeats, '会場名');
       document.getElementById('venue-choices').innerHTML = venues.length
         ? venues.map(v => `<button class="choice-btn" type="button" onclick="selectVenue('${escapeAttr(v)}')"><span>${escapeHtml(v)}</span><span>›</span></button>`).join('')
@@ -678,7 +688,7 @@ const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
 
     async function openConditionScreen(mode) {
       searchMode = mode;
-      if (!(await ensureDataLoaded())) return;
+      if (!(await fetchSheetData(false))) return;
       const titleMap = {
         event: '公演から検索：絞り込み条件',
         venue: '会場から検索：絞り込み条件',
@@ -768,14 +778,13 @@ const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
         `;
       } else {
         listEl.innerHTML = lastFilteredSeats.map((row, idx) => {
-          const seatParts = [
+          const seatSummary = [
             row['座種'],
-            row['ゲート'] ? `${row['ゲート']}` : '',
+            row['ゲート'] || '',
             row['ブロック'],
             row['列'],
             row['大まかな座席番号']
-          ].filter(Boolean);
-          const seatSummary = seatParts.join(' / ') || '座席未記載';
+          ].filter(Boolean).join(' / ') || '座席未記載';
 
           const subParts = [
             !sameEvent ? row['公演名'] : '',
@@ -848,8 +857,8 @@ const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
       return escapeHtml(str).replace(/`/g, '&#96;');
     }
 
-    renderHomeBoards();
-    ensureDataLoaded(true);
+    // 起動時は仮データを出さず、GAS取得完了後に一括描画
+    fetchSheetData(true);
   </script>
 </body>
 </html>
