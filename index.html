@@ -93,6 +93,22 @@
       border-radius: 999px;
       border: 1px solid var(--border);
     }
+    .mini-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--accent-soft);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .mini-badge.muted {
+      background: #F6F4EC;
+      color: var(--text-sub);
+      border-color: #DFD8BE;
+    }
 
     .menu-stack, .choice-stack, .survey-list, .notice-list {
       display: flex;
@@ -163,6 +179,13 @@
       gap: 8px;
     }
     .survey-event { font-weight: 800; font-size: 0.94rem; }
+    .survey-badges {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
     .survey-deadline {
       font-size: 0.76rem;
       font-weight: 700;
@@ -268,6 +291,12 @@
     .result-main {
       min-width: 0;
       flex: 1;
+    }
+    .result-seat-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
     }
     .result-seat {
       font-size: 0.94rem;
@@ -384,7 +413,7 @@
       <div class="section-card">
         <div class="section-head">
           <h2 class="section-title">座席を探す</h2>
-          <span class="badge">検索条件</span>
+          <span class="badge">スマホ最適化</span>
         </div>
         <div class="menu-stack">
           <button class="mode-btn" type="button" onclick="startByEvent()">
@@ -521,7 +550,7 @@
 
   <script>
     // ★ GASのウェブアプリURLを設定してください
-    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyKM6tiptn4MRwwz4KcKB3-KjqmStK2Fq6EsJmJqf9bWapRHQEZdQs7KkpQ98WLvoZE/exec';
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzVFgNAXmPk1h7IwD0Q0RyOePKAzYYz2BzjPmTj2Z0HkMZQohEp_oiCsedJGMsOkxlr/exec';
 
     const FILTER_KEYS = [
       { key: '開催年', id: 'f-year' },
@@ -556,6 +585,13 @@
       showScreen('screen-home');
     }
 
+    function normalizeChangeFlag(val) {
+      const s = String(val ?? '').trim().toLowerCase();
+      if (['あり', '有', 'true', 'yes', '1', '可', '〇', '○'].includes(s)) return 'あり';
+      if (['なし', '無', 'false', 'no', '0', '不可', '×'].includes(s)) return 'なし';
+      return '';
+    }
+
     function renderHomeBoards(errorText = '') {
       const surveyCountEl = document.getElementById('survey-count');
       const noticeCountEl = document.getElementById('notice-count');
@@ -580,11 +616,19 @@
         ? activeSurveys.map(s => {
             const rawUrl = String(s['フォームURL'] ?? s['URL'] ?? s['リンク'] ?? '').trim();
             const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+            const changeFlag = normalizeChangeFlag(s['変更ボタン'] ?? s['変更可否'] ?? s['変更有無']);
+            const changeBadge = changeFlag === 'あり'
+              ? '<span class="mini-badge">変更ボタン: あり</span>'
+              : '<span class="mini-badge muted">変更ボタン: なし</span>';
+
             return `
               <div class="survey-item">
                 <div class="survey-top">
                   <div class="survey-event">${escapeHtml(s['公演名'] || '公演名未設定')}</div>
-                  <span class="survey-deadline">期限: ${escapeHtml(s['回答期限'] || '未定')}</span>
+                  <div class="survey-badges">
+                    ${changeBadge}
+                    <span class="survey-deadline">期限: ${escapeHtml(s['回答期限'] || '未定')}</span>
+                  </div>
                 </div>
                 ${safeUrl
                   ? `<a class="btn-link survey-link" href="${escapeAttr(safeUrl)}" target="_blank" rel="noopener noreferrer">Googleフォームで回答する ↗</a>`
@@ -786,6 +830,11 @@
             row['大まかな座席番号']
           ].filter(Boolean).join(' / ') || '座席未記載';
 
+          const changeFlag = normalizeChangeFlag(row['変更ボタン'] ?? row['変更可否'] ?? row['変更有無']);
+          const changeBadge = changeFlag === 'あり'
+            ? '<span class="mini-badge">変更あり</span>'
+            : (changeFlag === 'なし' ? '<span class="mini-badge muted">変更なし</span>' : '');
+
           const subParts = [
             !sameEvent ? row['公演名'] : '',
             !sameVenue ? row['会場名'] : '',
@@ -800,7 +849,10 @@
           return `
             <article class="result-row">
               <div class="result-main">
-                <div class="result-seat">${escapeHtml(seatSummary)}</div>
+                <div class="result-seat-line">
+                  <div class="result-seat">${escapeHtml(seatSummary)}</div>
+                  ${changeBadge}
+                </div>
                 <div class="result-sub">${escapeHtml(subParts.join(' · ') || '-')}</div>
                 ${memo ? `<div class="result-memo">${escapeHtml(memo)}</div>` : ''}
               </div>
@@ -819,7 +871,7 @@
         '回答ID', '公演ID', '開催年', '公演名', '会場ID', '会場名',
         '公演日', '開演時間', '当選区分', '名義', '会員番号', '枚数',
         '座種', 'ゲート', 'ブロック', '列', '大まかな座席番号',
-        'その他座席情報', 'コメント'
+        'その他座席情報', '変更ボタン', 'コメント'
       ];
       document.getElementById('modal-body').innerHTML = fields.map(k => `
         <div><span class="meta-label">${escapeHtml(k)}</span>${escapeHtml(row[k] ?? '-')}</div>
