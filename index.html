@@ -413,7 +413,7 @@
       <div class="section-card">
         <div class="section-head">
           <h2 class="section-title">座席を探す</h2>
-          <span class="badge">検索方法</span>
+          <span class="badge">スマホ最適化</span>
         </div>
         <div class="menu-stack">
           <button class="mode-btn" type="button" onclick="startByEvent()">
@@ -446,7 +446,7 @@
           <span id="survey-count" class="badge">-</span>
         </div>
         <div id="survey-list" class="survey-list">
-          <div class="status-box">データを取得中...</div>
+          <div class="status-box">スプレッドシートから取得中...</div>
         </div>
       </div>
 
@@ -456,7 +456,7 @@
           <span id="notice-count" class="badge">-</span>
         </div>
         <div id="notice-list" class="notice-list">
-          <div class="status-box">データを取得中...</div>
+          <div class="status-box">スプレッドシートから取得中...</div>
         </div>
       </div>
     </section>
@@ -590,6 +590,35 @@
       if (['あり', '有', 'true', 'yes', '1', '可', '〇', '○'].includes(s)) return 'あり';
       if (['なし', '無', 'false', 'no', '0', '不可', '×'].includes(s)) return 'なし';
       return '';
+    }
+
+    function formatTimeValue(val) {
+      if (val === undefined || val === null) return '';
+      const raw = String(val).trim();
+      if (!raw) return '';
+
+      // すでに HH:mm または H:mm 形式の場合
+      const hmMatch = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (hmMatch) {
+        const hh = hmMatch[1].padStart(2, '0');
+        return `${hh}:${hmMatch[2]}`;
+      }
+
+      // ISO文字列やDate変換可能な文字列（例: 1899-12-31T02:00:00.000Z）
+      const parsed = new Date(raw);
+      if (!Number.isNaN(parsed.getTime())) {
+        const parts = new Intl.DateTimeFormat('ja-JP', {
+          timeZone: 'Asia/Tokyo',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).formatToParts(parsed);
+        const hour = parts.find(p => p.type === 'hour')?.value ?? '';
+        const minute = parts.find(p => p.type === 'minute')?.value ?? '';
+        if (hour && minute) return `${hour}:${minute}`;
+      }
+
+      return raw;
     }
 
     function renderHomeBoards(errorText = '') {
@@ -832,13 +861,15 @@
 
           const changeFlag = normalizeChangeFlag(row['変更ボタン'] ?? row['変更可否'] ?? row['変更有無']);
           const changeBadge = changeFlag === 'あり'
-            ? '<span class="mini-badge">変更あり</span>'
-            : (changeFlag === 'なし' ? '<span class="mini-badge muted">変更なし</span>' : '');
+            ? '<span class="mini-badge">変更ボタンあり</span>'
+            : (changeFlag === 'なし' ? '<span class="mini-badge muted">変更ボタンなし</span>' : '');
 
+          const startTime = formatTimeValue(row['開演時間']);
           const subParts = [
             !sameEvent ? row['公演名'] : '',
             !sameVenue ? row['会場名'] : '',
             row['公演日'],
+            startTime,
             row['当選区分'],
             row['名義'] ? `${row['名義']}${row['会員番号'] ? `(${row['会員番号']})` : ''}` : '',
             row['枚数'] ? `${row['枚数']}枚` : ''
@@ -868,14 +899,16 @@
       const row = lastFilteredSeats[index];
       if (!row) return;
       const fields = [
-        '回答ID', '公演ID', '開催年', '公演名', '会場ID', '会場名',
+        '開催年', '公演名', '会場名',
         '公演日', '開演時間', '当選区分', '名義', '会員番号', '枚数',
         '座種', 'ゲート', 'ブロック', '列', '大まかな座席番号',
         'その他座席情報', '変更ボタン', 'コメント'
       ];
-      document.getElementById('modal-body').innerHTML = fields.map(k => `
-        <div><span class="meta-label">${escapeHtml(k)}</span>${escapeHtml(row[k] ?? '-')}</div>
-      `).join('');
+      document.getElementById('modal-body').innerHTML = fields.map(k => {
+        const rawVal = row[k];
+        const displayVal = k === '開演時間' ? formatTimeValue(rawVal) : rawVal;
+        return `<div><span class="meta-label">${escapeHtml(k)}</span>${escapeHtml(displayVal ?? '-')}</div>`;
+      }).join('');
       document.getElementById('detail-modal').classList.add('open');
     }
 
